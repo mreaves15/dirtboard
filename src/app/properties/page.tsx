@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { Star } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -13,6 +14,7 @@ import {
 } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -82,9 +84,15 @@ interface RangeFilter { min: string; max: string }
 export default function PropertiesPage() {
   const router = useRouter()
   const [statusFilter, setStatusFilter] = useState<string>('all')
-  const { properties, loading, error } = useProperties({ status: statusFilter })
+  const { properties, loading, error, editProperty } = useProperties({ status: statusFilter })
   const [search, setSearch] = useState('')
   const [countyFilter, setCountyFilter] = useState<string>('all')
+  const [starredOnly, setStarredOnly] = useState(false)
+
+  function toggleStar(e: React.MouseEvent, property: Property) {
+    e.stopPropagation()
+    editProperty(property.id, { is_starred: !property.is_starred })
+  }
 
   const [sortConfig, setSortConfig] = useState<SortConfig>({ field: null, direction: null })
   const [acreageRange, setAcreageRange] = useState<RangeFilter>({ min: '', max: '' })
@@ -108,6 +116,9 @@ export default function PropertiesPage() {
   // Filter properties client-side
   const filteredProperties = useMemo(() => {
     return properties.filter(property => {
+      // Starred-only filter
+      if (starredOnly && !property.is_starred) return false
+
       // County filter
       if (countyFilter !== 'all' && property.county !== countyFilter) return false
       
@@ -153,28 +164,34 @@ export default function PropertiesPage() {
 
       return true
     })
-  }, [properties, search, countyFilter, acreageRange, valueRange, dateFilter])
+  }, [properties, search, countyFilter, starredOnly, acreageRange, valueRange, dateFilter])
 
 
   const sortedProperties = useMemo(() => {
-    if (!sortConfig.field || !sortConfig.direction) return filteredProperties
-    return [...filteredProperties].sort((a, b) => {
-      const field = sortConfig.field!
-      const aVal = a[field]
-      const bVal = b[field]
+    // Apply the active column sort first (if any).
+    const columnSorted = (!sortConfig.field || !sortConfig.direction)
+      ? filteredProperties
+      : [...filteredProperties].sort((a, b) => {
+          const field = sortConfig.field!
+          const aVal = a[field]
+          const bVal = b[field]
 
-      if (aVal == null && bVal == null) return 0
-      if (aVal == null) return 1
-      if (bVal == null) return -1
+          if (aVal == null && bVal == null) return 0
+          if (aVal == null) return 1
+          if (bVal == null) return -1
 
-      let cmp: number
-      if (typeof aVal === 'string') {
-        cmp = aVal.localeCompare(bVal as string)
-      } else {
-        cmp = (aVal as number) - (bVal as number)
-      }
-      return sortConfig.direction === 'desc' ? -cmp : cmp
-    })
+          let cmp: number
+          if (typeof aVal === 'string') {
+            cmp = aVal.localeCompare(bVal as string)
+          } else {
+            cmp = (aVal as number) - (bVal as number)
+          }
+          return sortConfig.direction === 'desc' ? -cmp : cmp
+        })
+
+    // Starred rows always float to the top, preserving order within each group
+    // (Array.prototype.sort is stable).
+    return [...columnSorted].sort((a, b) => Number(!!b.is_starred) - Number(!!a.is_starred))
   }, [filteredProperties, sortConfig])
 
   return (
@@ -285,6 +302,15 @@ export default function PropertiesPage() {
             className="w-[160px]"
           />
 
+          <label className="flex items-center gap-2 text-sm whitespace-nowrap">
+            <Checkbox
+              checked={starredOnly}
+              onCheckedChange={(v) => setStarredOnly(v === true)}
+              aria-label="Starred only"
+            />
+            Starred only
+          </label>
+
         </div>
 
         {/* Results count */}
@@ -303,6 +329,7 @@ export default function PropertiesPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-[40px]"><span className="sr-only">Starred</span></TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>
                   <button
@@ -344,7 +371,7 @@ export default function PropertiesPage() {
             <TableBody>
               {sortedProperties.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                     No properties found
                   </TableCell>
                 </TableRow>
@@ -355,6 +382,18 @@ export default function PropertiesPage() {
                     className="cursor-pointer hover:bg-muted/50"
                     onClick={() => router.push(`/properties/${property.id}`)}
                   >
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <button
+                        onClick={(e) => toggleStar(e, property)}
+                        aria-label={`${property.is_starred ? 'Unstar' : 'Star'} ${property.owner_name}`}
+                        aria-pressed={!!property.is_starred}
+                        className="p-1 rounded hover:bg-muted"
+                      >
+                        <Star
+                          className={`h-4 w-4 ${property.is_starred ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground'}`}
+                        />
+                      </button>
+                    </TableCell>
                     <TableCell>
                       <Badge className={statusColors[property.status]}>
                         {statusLabels[property.status]}

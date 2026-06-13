@@ -74,8 +74,9 @@ CREATE TABLE properties (
     'recent_arms_length_sale','hoa_buyer_pool_restriction','other'
   )),
   disqualification_notes TEXT,
+  is_starred BOOLEAN NOT NULL DEFAULT false,
 
-  
+
   -- Offer & Deal Tracking
   offer_amount DECIMAL,
   offer_date DATE,
@@ -158,6 +159,7 @@ CREATE INDEX idx_properties_county ON properties(county);
 
 CREATE INDEX idx_properties_parcel_id ON properties(parcel_id);
 CREATE INDEX idx_properties_created_at ON properties(created_at);
+CREATE INDEX idx_properties_is_starred ON properties(is_starred) WHERE is_starred = true;
 CREATE INDEX idx_contacts_property_id ON contacts(property_id);
 CREATE INDEX idx_comps_property_id ON comps(property_id);
 CREATE INDEX idx_activity_log_property_id ON activity_log(property_id);
