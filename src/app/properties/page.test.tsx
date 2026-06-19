@@ -4,25 +4,34 @@ import userEvent from '@testing-library/user-event'
 import PropertiesPage from './page'
 import { mockProperties } from '@/test/mocks'
 
+const { pushMock, editPropertyMock } = vi.hoisted(() => ({
+  pushMock: vi.fn(),
+  editPropertyMock: vi.fn(),
+}))
+
 // Mock Next.js router
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
-    push: vi.fn(),
+    push: pushMock,
     replace: vi.fn(),
     prefetch: vi.fn(),
   }),
 }))
 
+function hookReturn(properties = mockProperties) {
+  return {
+    properties,
+    loading: false,
+    error: null,
+    refetch: vi.fn(),
+    addProperty: vi.fn(),
+    editProperty: editPropertyMock,
+    removeProperty: vi.fn(),
+  }
+}
+
 // Mock the useProperties hook with a spy so we can check what filters are passed
-const mockUseProperties = vi.fn((_filters?: { status?: string }) => ({
-  properties: mockProperties,
-  loading: false,
-  error: null,
-  refetch: vi.fn(),
-  addProperty: vi.fn(),
-  editProperty: vi.fn(),
-  removeProperty: vi.fn(),
-}))
+const mockUseProperties = vi.fn((_filters?: { status?: string }) => hookReturn())
 
 vi.mock('@/hooks/useProperties', () => ({
   useProperties: (filters?: { status?: string }) => mockUseProperties(filters),
@@ -31,6 +40,7 @@ vi.mock('@/hooks/useProperties', () => ({
 describe('Properties Page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockUseProperties.mockImplementation(() => hookReturn())
   })
 
   it('renders the page heading', async () => {
@@ -298,5 +308,55 @@ describe('Properties Page', () => {
     expect(
       screen.queryByText(/PUTNAM NULL ACRE\/VALUE/i)
     ).not.toBeInTheDocument()
+  })
+
+  describe('Starring', () => {
+    it('renders a star toggle button on each row', async () => {
+      render(<PropertiesPage />)
+      const stars = await screen.findAllByRole('button', { name: /star/i })
+      expect(stars.length).toBe(mockProperties.length)
+    })
+
+    it('toggles star via editProperty without navigating to the detail page', async () => {
+      const user = userEvent.setup()
+      render(<PropertiesPage />)
+      // Default order keeps LAIESKI (prop-1) as the first row
+      const stars = await screen.findAllByRole('button', { name: /star/i })
+      await user.click(stars[0])
+      expect(editPropertyMock).toHaveBeenCalledWith('prop-1', { is_starred: true })
+      expect(pushMock).not.toHaveBeenCalled()
+    })
+
+    it('renders a "Starred only" filter', async () => {
+      render(<PropertiesPage />)
+      expect(await screen.findByLabelText(/starred only/i)).toBeInTheDocument()
+    })
+
+    it('shows only starred properties when "Starred only" is checked', async () => {
+      mockUseProperties.mockImplementation(() =>
+        hookReturn([
+          { ...mockProperties[0], is_starred: true },
+          { ...mockProperties[1], is_starred: false },
+        ])
+      )
+      const user = userEvent.setup()
+      render(<PropertiesPage />)
+      await user.click(await screen.findByLabelText(/starred only/i))
+      expect(screen.getByText(/LAIESKI JOHN EST/i)).toBeInTheDocument()
+      expect(screen.queryByText(/BLACKBURN MARY EST/i)).not.toBeInTheDocument()
+    })
+
+    it('sorts starred properties to the top', async () => {
+      mockUseProperties.mockImplementation(() =>
+        hookReturn([
+          { ...mockProperties[0], is_starred: false },
+          { ...mockProperties[1], is_starred: true },
+        ])
+      )
+      render(<PropertiesPage />)
+      await waitFor(() => screen.getByText(/BLACKBURN MARY EST/i))
+      const firstDataRow = screen.getAllByRole('row')[1]
+      expect(within(firstDataRow).getByText(/BLACKBURN MARY EST/i)).toBeInTheDocument()
+    })
   })
 })

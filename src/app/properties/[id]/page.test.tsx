@@ -450,4 +450,19 @@ describe('Property Detail Page', () => {
       expect(screen.queryByRole('heading', { name: /^Deal$/i })).not.toBeInTheDocument()
     })
   })
+
+  describe('Starring', () => {
+    it('renders a star toggle button', async () => {
+      await renderWithParams('prop-1')
+      expect(screen.getByRole('button', { name: /star/i })).toBeInTheDocument()
+    })
+
+    it('toggles is_starred via update when clicked', async () => {
+      await renderWithParams('prop-1') // is_starred not set (falsy)
+      fireEvent.click(screen.getByRole('button', { name: /star/i }))
+      await waitFor(() => {
+        expect(updateMock).toHaveBeenCalledWith({ is_starred: true })
+      })
+    })
+  })
 })

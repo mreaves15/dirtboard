@@ -2,6 +2,7 @@
 
 import { use, useState } from 'react'
 import Link from 'next/link'
+import { Star } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { useProperty } from '@/hooks/useProperties'
 import { usePropertyContacts } from '@/hooks/useContacts'
@@ -695,6 +696,16 @@ export default function PropertyDetailPage({ params }: PageProps) {
             )}
           </div>
           <div className="flex items-center gap-4">
+            <button
+              onClick={() => update({ is_starred: !property.is_starred })}
+              aria-label={property.is_starred ? 'Unstar property' : 'Star property'}
+              aria-pressed={!!property.is_starred}
+              className="p-1 rounded hover:bg-muted"
+            >
+              <Star
+                className={`h-6 w-6 ${property.is_starred ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground'}`}
+              />
+            </button>
             <Badge className={statusColors[property.status]}>
               {statusLabels[property.status]}
             </Badge>

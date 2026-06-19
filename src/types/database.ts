@@ -173,6 +173,7 @@ export interface Property {
   status: PropertyStatus
   disqualification_reason?: DisqualificationReason
   disqualification_notes?: string
+  is_starred?: boolean
 
   
   // Offer & Deal Tracking
